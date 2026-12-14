@@ -18,9 +18,9 @@ import json
 import math
 import os
 import re
-import shutil
 import subprocess
 import sys
+import tempfile
 
 
 def run_cmd(cmd):
@@ -138,12 +138,12 @@ def detect_cuts(video_path: str, duration: float, threshold: float = 0.30, min_s
         if not cuts or (t - cuts[-1]) >= min_shot_sec:
             cuts.append(round(t, 3))
 
-    # Build shot intervals; if one-take / very long shot, keep cleanly or split gently only if > 12s with 0 cuts
+    # The cut filter already applies min_shot_sec. Keep every positive interval.
     points = [0.0] + cuts + [round(duration, 3)]
     shots = []
     for idx in range(len(points) - 1):
         s, e = points[idx], points[idx + 1]
-        if e - s < 0.08:
+        if e <= s:
             continue
         shots.append({"index": len(shots) + 1, "start": round(s, 3), "end": round(e, 3), "duration": round(e - s, 3)})
 
@@ -152,39 +152,48 @@ def detect_cuts(video_path: str, duration: float, threshold: float = 0.30, min_s
     return shots
 
 
-def extract_shot_strip(video_path: str, shot: dict, out_jpg: str):
+def render_image(args, out_jpg: str):
+    """Only replace a previous image if this run produced a new one."""
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(out_jpg)) as tmp:
+        image = os.path.join(tmp, "frame.jpg")
+        code, _, err = run_cmd([
+            "ffmpeg", "-y", "-v", "error", *args, "-frames:v", "1", "-q:v", "3", image,
+        ])
+        if code or not os.path.isfile(image) or not os.path.getsize(image):
+            raise RuntimeError(f"无法生成 {out_jpg}，请检查视频和抽帧时间范围。{err.strip()}")
+        os.replace(image, out_jpg)
+
+
+def extract_shot_strip(video_path: str, shot: dict, out_jpg: str, fps: float = 30.0):
     """Extract 3 keyframes (first / mid / last) horizontally tiled into a single inspection contact sheet."""
     s = shot["start"]
     e = shot["end"]
-    dur = max(0.05, e - s)
-    t1 = min(e, s + min(0.12, dur * 0.12))
-    t2 = s + dur * 0.50
-    t3 = max(s, e - min(0.12, dur * 0.12))
-
-    tmp_dir = os.path.dirname(out_jpg)
-    f_paths = []
-    for k, ts in enumerate([t1, t2, t3], 1):
-        fp = os.path.join(tmp_dir, f"_tmp_{shot['index']}_{k}.jpg")
-        run_cmd([
-            "ffmpeg", "-y", "-v", "error",
-            "-ss", f"{ts:.3f}", "-i", video_path,
-            "-frames:v", "1", "-vf", "scale=480:-2", "-q:v", "3", fp,
-        ])
-        if os.path.exists(fp):
-            f_paths.append(fp)
-
-    if len(f_paths) == 3:
-        run_cmd([
-            "ffmpeg", "-y", "-v", "error",
-            "-i", f_paths[0], "-i", f_paths[1], "-i", f_paths[2],
-            "-filter_complex", "hstack=inputs=3", "-q:v", "3", out_jpg,
-        ])
-    elif f_paths:
-        shutil.copy2(f_paths[0], out_jpg)
-
-    for fp in f_paths:
-        if os.path.exists(fp):
-            os.remove(fp)
+    margin = min(0.12, (e - s) * 0.12)
+    # Cuts are rounded to milliseconds. Shift both bounds back by half a ms.
+    start = max(0.0, s - 0.0005)
+    end = e - 0.0005
+    # -ss seeks forward, so leave at least one frame before the next cut.
+    last = max(start, end - 1 / fps)
+    inputs = []
+    filters = []
+    for i, target in enumerate((s + margin, (s + e) / 2, e - margin)):
+        ts = min(target, last)
+        inputs.extend(["-ss", f"{ts:.6f}", "-i", video_path])
+        # Trim before stacking so a gap in a variable-rate stream cannot leak the next shot.
+        filters.append(f"[{i}:v]trim=end={end - ts:.6f},setpts=PTS-STARTPTS,scale=480:-2[v{i}]")
+    filters.append("[v0][v1][v2]hstack=inputs=3")
+    try:
+        render_image([*inputs, "-filter_complex", ";".join(filters)], out_jpg)
+    except RuntimeError:
+        # A variable-rate recording can hold the last frame past the final seek.
+        # Decode just this shot and hold its last frame through the end sample.
+        duration = e - s
+        render_image([
+            "-ss", f"{start:.6f}", "-i", video_path,
+            "-vf", f"trim=end={end - start:.6f},setpts=PTS-STARTPTS,"
+                   f"tpad=stop_mode=clone:stop_duration={duration},fps=2/{duration}:round=up,"
+                   "scale=480:-2,tile=3x1",
+        ], out_jpg)
 
 
 def render_storyboard(video_path: str, duration: float, out_jpg: str, max_frames: int = 20):
@@ -192,13 +201,11 @@ def render_storyboard(video_path: str, duration: float, out_jpg: str, max_frames
     n = min(max_frames, max(6, int(math.ceil(duration / 1.5))))
     cols = 4
     rows = int(math.ceil(n / cols))
-    fps_sample = max(0.1, n / max(0.5, duration))
-    run_cmd([
-        "ffmpeg", "-y", "-v", "error",
+    fps_sample = f"{n}/{duration}" if duration > 0 else "1"
+    render_image([
         "-i", video_path,
-        "-vf", f"fps={fps_sample:.4f},scale=420:-2,tile={cols}x{rows}",
-        "-frames:v", "1", "-q:v", "3", out_jpg,
-    ])
+        "-vf", f"fps={fps_sample},scale=420:-2,tile={cols}x{rows}",
+    ], out_jpg)
 
 
 def render_dense_tiles(video_path: str, start_s: float, end_s: float, every_s: float, out_jpg: str):
@@ -208,12 +215,10 @@ def render_dense_tiles(video_path: str, start_s: float, end_s: float, every_s: f
     cols = min(5, count)
     rows = int(math.ceil(count / cols))
     fps_val = 1.0 / max(0.03, every_s)
-    run_cmd([
-        "ffmpeg", "-y", "-v", "error",
+    render_image([
         "-ss", f"{start_s:.3f}", "-t", f"{dur:.3f}", "-i", video_path,
         "-vf", f"fps={fps_val:.4f},scale=384:-2,tile={cols}x{rows}",
-        "-frames:v", "1", "-q:v", "3", out_jpg,
-    ])
+    ], out_jpg)
 
 
 def fmt_ts(sec: float) -> str:
@@ -347,7 +352,7 @@ def main():
 
     render_storyboard(args.video, meta["duration"], os.path.join(args.output, "storyboard.jpg"))
     for sh in shots:
-        extract_shot_strip(args.video, sh, os.path.join(shots_dir, f"shot_{sh['index']:03d}.jpg"))
+        extract_shot_strip(args.video, sh, os.path.join(shots_dir, f"shot_{sh['index']:03d}.jpg"), meta["fps"])
 
     manifest = {"metadata": meta, "audio": audio, "shots": shots}
     with open(os.path.join(args.output, "shots_manifest.json"), "w", encoding="utf-8") as f:
@@ -362,4 +367,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except RuntimeError as exc:
+        sys.exit(f"错误：{exc}")
