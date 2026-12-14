@@ -771,8 +771,21 @@
       "audit_url": "https://agentskillshub.top/skill/digitalsamba/agent-video-toolkit/",
       "language": "Python",
       "license": "MIT",
-      "tested": false,
-      "opus_showcase": false
+      "tested": true,
+      "opus_showcase": false,
+      "benchmark": {
+        "rank": 6,
+        "name": "claude-code-video-toolkit",
+        "repo_full_name": "digitalsamba/claude-code-video-toolkit",
+        "url": "https://github.com/digitalsamba/claude-code-video-toolkit",
+        "stars_at_test": "2,198",
+        "checks_passed": "4/4",
+        "copy_readable": "5/5",
+        "has_audio": "有",
+        "visual_verdict": "接近不装 skill 的成片",
+        "duration": "5.5 分钟",
+        "evidence_url": "https://agentskillshub.top/best-runs/video/digitalsamba__claude-code-video-toolkit.html"
+      }
     },
     {
       "id": "iart-ai/motion-skills",

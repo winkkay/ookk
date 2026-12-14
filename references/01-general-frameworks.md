@@ -22,7 +22,7 @@
 | 5 | [remotion-dev/skills](https://github.com/remotion-dev/skills) | 9.2k | TypeScript | [SAFE](https://agentskillshub.top/skill/remotion-dev/skills/) | `🧪实测` Agent Skills 合集 |
 | 6 | [bangtutorial/bang-motion](https://github.com/bangtutorial/bang-motion) | 3.7k | HTML | [SAFE](https://agentskillshub.top/skill/bangtutorial/bang-motion/) | 浏览器动态图形 agent skill：片头、宣传片、动态排版和五种讲解风格，输出单个 index.html |
 | 7 | [NarratorAI-Studio/narrator-ai-cli-skill](https://github.com/NarratorAI-Studio/narrator-ai-cli-skill) | 3.5k | - | [SAFE](https://agentskillshub.top/skill/NarratorAI-Studio/narrator-ai-cli-skill/) | AI 解说大师 Agent skill，封装 narrator-ai-cli 供 Claude、Codex 等工具调用 |
-| 8 | [digitalsamba/agent-video-toolkit](https://github.com/digitalsamba/agent-video-toolkit) | 3.0k | Python | [SAFE](https://agentskillshub.top/skill/digitalsamba/agent-video-toolkit/) | 面向 Claude Code 的 AI 原生视频制作工具包 |
+| 8 | [digitalsamba/agent-video-toolkit](https://github.com/digitalsamba/agent-video-toolkit) | 3.0k | Python | [SAFE](https://agentskillshub.top/skill/digitalsamba/agent-video-toolkit/) | `🧪实测` 面向 Claude Code 的 AI 原生视频制作工具包 |
 | 9 | [iart-ai/motion-skills](https://github.com/iart-ai/motion-skills) | 2.9k | JavaScript | [SAFE](https://agentskillshub.top/skill/iart-ai/motion-skills/) | `🧪实测` 50 个开源 skill，教 AI 编程 agent 做动态图形、动画和视频，分 14 个安装包 |
 | 10 | [vibe-motion/skills](https://github.com/vibe-motion/skills) | 2.7k | HTML | [SAFE](https://agentskillshub.top/skill/vibe-motion/skills/) | `🧪实测` vibe motion 的 agent skills |
 | 11 | [voyager-so/vork](https://github.com/voyager-so/vork) | 2.6k | Rust | [SAFE](https://agentskillshub.top/skill/voyager-so/vork/) | 面向 AI agent 的 3D、VFX 和动态图形引擎，使用 Rust 基于 Vulkan 和 Metal 编写，可在 GPU 上快速渲染。 |
