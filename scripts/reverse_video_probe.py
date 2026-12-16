@@ -152,14 +152,16 @@ def detect_cuts(video_path: str, duration: float, threshold: float = 0.30, min_s
     return shots
 
 
-def extract_shot_strip(video_path: str, shot: dict, out_jpg: str):
+def extract_shot_strip(video_path: str, shot: dict, out_jpg: str, fps: float = 30.0):
     """Extract 3 keyframes (first / mid / last) horizontally tiled into a single inspection contact sheet."""
     s = shot["start"]
     e = shot["end"]
     dur = max(0.05, e - s)
+    frame = 1.0 / max(1e-6, fps)
+    margin = min(0.12, max(frame * 1.5, dur * 0.12))
     t1 = min(e, s + min(0.12, dur * 0.12))
     t2 = s + dur * 0.50
-    t3 = max(s, e - min(0.12, dur * 0.12))
+    t3 = max(s, e - min(margin, dur * 0.5))
 
     tmp_dir = os.path.dirname(out_jpg)
     f_paths = []
@@ -192,7 +194,7 @@ def render_storyboard(video_path: str, duration: float, out_jpg: str, max_frames
     n = min(max_frames, max(6, int(math.ceil(duration / 1.5))))
     cols = 4
     rows = int(math.ceil(n / cols))
-    fps_sample = max(0.1, n / max(0.5, duration))
+    fps_sample = n / max(0.001, duration)
     run_cmd([
         "ffmpeg", "-y", "-v", "error",
         "-i", video_path,
@@ -347,7 +349,7 @@ def main():
 
     render_storyboard(args.video, meta["duration"], os.path.join(args.output, "storyboard.jpg"))
     for sh in shots:
-        extract_shot_strip(args.video, sh, os.path.join(shots_dir, f"shot_{sh['index']:03d}.jpg"))
+        extract_shot_strip(args.video, sh, os.path.join(shots_dir, f"shot_{sh['index']:03d}.jpg"), meta["fps"])
 
     manifest = {"metadata": meta, "audio": audio, "shots": shots}
     with open(os.path.join(args.output, "shots_manifest.json"), "w", encoding="utf-8") as f:
